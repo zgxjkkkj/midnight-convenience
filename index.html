@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>深夜便利店 — 文字冒险</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-primary:#0a0a1a;
+  --bg-secondary:#12122a;
+  --bg-card:#1a1a3a;
+  --text-primary:#e8e0d0;
+  --text-secondary:#a09880;
+  --text-dim:#605848;
+  --accent:#d4a04a;
+  --accent-glow:rgba(212,160,74,0.3);
+  --border:rgba(255,255,255,0.06);
+  --radius:12px;
+  --font-body:'Noto Serif SC','Source Han Serif SC','STSong','SimSun','Georgia',serif;
+  --font-ui:'Noto Sans SC','Source Han Sans SC','PingFang SC','Microsoft YaHei',sans-serif;
+}
+html,body{height:100%;background:var(--bg-primary);color:var(--text-primary);font-family:var(--font-ui);overflow:hidden}
+body{display:flex;flex-direction:column}
+
+/* ===== Top Bar ===== */
+.top-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 20px;background:var(--bg-secondary);border-bottom:1px solid var(--border);
+  flex-shrink:0;z-index:10;
+}
+.top-bar .title{font-family:var(--font-body);font-size:16px;letter-spacing:2px;color:var(--accent)}
+.top-bar .title small{color:var(--text-dim);font-size:12px;margin-left:8px;font-family:var(--font-ui)}
+.top-actions{display:flex;gap:8px}
+.top-actions button{
+  background:none;border:1px solid var(--border);color:var(--text-secondary);
+  padding:6px 14px;border-radius:6px;cursor:pointer;font-size:13px;font-family:var(--font-ui);
+  transition:all .2s;
+}
+.top-actions button:hover{background:var(--bg-card);color:var(--text-primary);border-color:var(--accent)}
+
+/* ===== Main Area ===== */
+.main-area{
+  flex:1;display:flex;flex-direction:column;position:relative;
+  background:var(--bg-primary);overflow:hidden;
+}
+.bg-layer{
+  position:absolute;inset:0;transition:opacity .8s ease;z-index:0;
+}
+.bg-layer .gradient{width:100%;height:100%;transition:opacity 1.2s ease}
+.story-container{
+  position:relative;z-index:1;flex:1;display:flex;flex-direction:column;
+  max-width:720px;width:100%;margin:0 auto;padding:20px;
+  min-height:0;overflow:hidden;
+}
+.story-scroll{
+  flex:1;overflow-y:auto;padding:12px 0;scroll-behavior:smooth;
+  min-height:0;
+}
+.story-scroll::-webkit-scrollbar{width:4px}
+.story-scroll::-webkit-scrollbar-track{background:transparent}
+.story-scroll::-webkit-scrollbar-thumb{background:var(--text-dim);border-radius:2px}
+
+/* ===== Dialogue / Text ===== */
+.dialogue-block{margin-bottom:8px;animation:fadeIn .4s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.char-name{
+  font-family:var(--font-ui);font-size:13px;font-weight:600;letter-spacing:1px;
+  margin-bottom:4px;display:none;
+}
+.char-name.show{display:block}
+.narrator-text,.dialogue-text{
+  font-family:var(--font-body);font-size:17px;line-height:1.9;
+  color:var(--text-primary);text-shadow:0 1px 4px rgba(0,0,0,0.5);
+  min-height:1.9em;
+}
+.dialogue-text.dim{color:var(--text-secondary);font-size:15px;font-style:italic}
+.dialogue-text.small{font-size:14px;color:var(--text-dim)}
+.cursor-blink{animation:blink .8s step-end infinite;color:var(--accent)}
+@keyframes blink{50%{opacity:0}}
+
+/* ===== Choices ===== */
+.choices-area{
+  padding:20px 0 10px;display:flex;flex-direction:column;gap:10px;
+  animation:fadeIn .5s ease;
+}
+.choice-btn{
+  background:rgba(26,26,58,0.85);border:1px solid var(--border);
+  color:var(--text-primary);padding:14px 20px;border-radius:var(--radius);
+  cursor:pointer;font-size:15px;font-family:var(--font-ui);text-align:left;
+  transition:all .25s;backdrop-filter:blur(8px);
+  display:flex;align-items:center;gap:12px;
+}
+.choice-btn::before{content:'▸';color:var(--accent);font-size:14px;opacity:0.6;flex-shrink:0}
+.choice-btn:hover{
+  background:rgba(212,160,74,0.12);border-color:var(--accent);transform:translateX(4px);
+}
+.choice-btn:active{transform:translateX(2px)}
+
+/* ===== Bottom Bar ===== */
+.bottom-bar{
+  display:flex;align-items:center;justify-content:center;gap:16px;
+  padding:10px 20px;background:var(--bg-secondary);border-top:1px solid var(--border);
+  flex-shrink:0;z-index:10;
+}
+.bottom-bar button{
+  background:none;border:none;color:var(--text-dim);cursor:pointer;
+  font-size:13px;font-family:var(--font-ui);padding:6px 10px;border-radius:4px;
+  transition:color .2s;
+}
+.bottom-bar button:hover{color:var(--text-secondary)}
+
+/* ===== Overlay / Modal ===== */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(6px);
+  z-index:100;display:none;align-items:center;justify-content:center;
+  animation:fadeIn .3s ease;
+}
+.overlay.show{display:flex}
+.overlay-panel{
+  background:var(--bg-secondary);border:1px solid var(--border);
+  border-radius:var(--radius);padding:28px;max-width:500px;width:90%;
+  max-height:80vh;overflow-y:auto;
+}
+.overlay-panel h2{font-size:16px;color:var(--accent);margin-bottom:16px;font-weight:400;letter-spacing:1px}
+.overlay-panel p{color:var(--text-secondary);font-size:14px;line-height:1.7;margin-bottom:12px}
+
+/* Save Slots */
+.save-slots{display:flex;flex-direction:column;gap:10px}
+.save-slot{
+  background:var(--bg-card);border:1px solid var(--border);border-radius:8px;
+  padding:14px 16px;cursor:pointer;transition:all .2s;text-align:left;color:var(--text-primary);
+  font-family:var(--font-ui);font-size:13px;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.save-slot:hover{border-color:var(--accent)}
+.save-slot .slot-info{color:var(--text-dim);font-size:12px}
+.save-slot .slot-empty{color:var(--text-dim);font-size:13px}
+.overlay-close{
+  display:block;margin-top:16px;width:100%;padding:10px;
+  background:var(--bg-card);border:1px solid var(--border);border-radius:8px;
+  color:var(--text-secondary);cursor:pointer;font-family:var(--font-ui);font-size:13px;
+  transition:all .2s;
+}
+.overlay-close:hover{color:var(--text-primary);border-color:var(--accent)}
+
+/* ===== Settings ===== */
+.setting-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 0;border-bottom:1px solid var(--border);
+}
+.setting-row:last-child{border-bottom:none}
+.setting-row label{color:var(--text-secondary);font-size:14px}
+.setting-row input[type="range"]{width:120px;accent-color:var(--accent)}
+.setting-value{color:var(--text-primary);font-size:13px;min-width:32px;text-align:center}
+
+/* ===== History ===== */
+.history-entry{
+  padding:10px 0;border-bottom:1px solid var(--border);animation:fadeIn .3s ease;
+}
+.history-entry:last-child{border-bottom:none}
+.history-char{font-size:12px;font-weight:600;margin-bottom:2px}
+.history-text{font-size:14px;color:var(--text-secondary);line-height:1.6}
+
+/* ===== Ending Special ===== */
+.ending-title{
+  text-align:center;padding:40px 20px;animation:fadeIn .8s ease;
+}
+.ending-title .end-label{
+  font-family:var(--font-ui);font-size:12px;letter-spacing:4px;
+  color:var(--text-dim);margin-bottom:12px;
+}
+.ending-title .end-name{
+  font-family:var(--font-body);font-size:28px;color:var(--accent);margin-bottom:8px;
+}
+.ending-title .end-desc{
+  font-size:14px;color:var(--text-secondary);line-height:1.7;
+}
+.restart-btn{
+  display:block;margin:20px auto 0;padding:12px 36px;
+  background:transparent;border:1px solid var(--accent);color:var(--accent);
+  border-radius:8px;cursor:pointer;font-family:var(--font-ui);font-size:14px;
+  transition:all .3s;
+}
+.restart-btn:hover{background:var(--accent);color:var(--bg-primary)}
+
+/* ===== Responsive ===== */
+@media(max-width:600px){
+  .top-bar{padding:10px 14px}
+  .top-bar .title{font-size:14px}
+  .top-bar .title small{display:none}
+  .story-container{padding:14px}
+  .narrator-text,.dialogue-text{font-size:15px;line-height:1.8}
+  .choice-btn{font-size:14px;padding:12px 16px}
+  .overlay-panel{padding:20px;width:95%}
+  .ending-title .end-name{font-size:22px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Top Bar ===== -->
+<header class="top-bar">
+  <div class="title">深夜便利店 <small>Midnight Convenience</small></div>
+  <div class="top-actions">
+    <button onclick="showHistory()">📖 历史</button>
+    <button onclick="showSave()">💾 保存</button>
+    <button onclick="showLoad()">📂 读取</button>
+  </div>
+</header>
+
+<!-- ===== Main ===== -->
+<div class="main-area">
+  <div class="bg-layer" id="bgLayer"><div class="gradient" id="bgGradient"></div></div>
+  <div class="story-container">
+    <div class="story-scroll" id="storyScroll">
+      <div id="storyContent"></div>
+    </div>
+    <div class="choices-area" id="choicesArea"></div>
+  </div>
+</div>
+
+<!-- ===== Bottom Bar ===== -->
+<div class="bottom-bar">
+  <button onclick="showSettings()">⚙️ 设置</button>
+  <button onclick="toggleMusic()" id="musicBtn">🔇 BGM</button>
+  <button onclick="skipText()">⏩ 跳过</button>
+  <button onclick="showTitle()">🏠 回到标题</button>
+</div>
+
+<!-- ===== Overlay ===== -->
+<div class="overlay" id="overlay">
+  <div class="overlay-panel" id="overlayPanel">
+    <!-- dynamic content -->
+  </div>
+</div>
+
+<script>
+/* =============================================================
+   GAME ENGINE
+   ============================================================= */
+
+// === Characters ===
+const CHARACTERS = {
+  __narrator: { name: '', color: '#a09880' },
+  '店长':       { name: '店长', color: '#ffcc44' },
+  '神秘客':     { name: '神秘客', color: '#66ff88' },
+  '女人':       { name: '女人', color: '#ff6699' },
+  '收音机':     { name: '收音机', color: '#88ccff' },
+};
+
+// === State ===
+const state = {
+  scene: null,
+  flags: {},
+  counters: {},
+  inventory: [],
+  history: [],
+  textSpeed: 40,
+  bgmEnabled: false,
+  isPlaying: false,
+};
+
+let audioCtx = null;
+let bgmOsc = null;
+let bgmGain = null;
+
+// === Story Data ===
+const STORY = {
+  title: '深夜便利店',
+  subtitle: 'Midnight Convenience',
+  startScene: 'intro',
+
+  scenes: {
+    // ── INTRO ──
+    intro: {
+      bg: 'linear-gradient(135deg, #05050f, #0a0a2e, #0d0d1a)',
+      character: null,
+      text: [
+        { type: 'narrator', content: '———' },
+        { type: 'narrator', content: '午夜零点。' },
+        { type: 'narrator', content: '街上的灯光一盏接一盏地熄灭。' },
+        { type: 'narrator', content: '你在便利店「深夜便利店」打工，今天也轮到了夜班。' },
+        { type: 'narrator', content: '店内没有客人，只有冷冻机的低鸣和天花板荧光灯的嗡嗡声。' },
+        { type: 'small', content: '——— 店里很安静。安静得太过分了。' },
+      ],
+      choices: [
+        { text: '查看收银机里的金额', next: 'check_register' },
+        { text: '看向窗外', next: 'look_window' },
+        { text: '去休息室泡杯咖啡', next: 'break_room' },
+      ],
+    },
+
+    // ── CHECK REGISTER ──
+    check_register: {
+      bg: 'linear-gradient(135deg, #0a0a1a, #1a1520, #0d0d1a)',
+      character: null,
+      text: [
+        { type: 'narrator', content: '打开收银机。钞票很少——深夜当然如此。' },
+        { type: 'narrator', content: '但是，在找零托盘下面，你发现了一张纸条。' },
+        { type: 'small', content: '「小心穿红衣服的女人」' },
+        { type: 'narrator', content: '——— 是谁放在这里的？不是店长的字迹。' },
+        { type: 'narrator', content: '你把这张纸条……', dim: true },
+      ],
+      choices: [
+        { text: '折好放进口袋', next: 'keep_note', effects: { inventory: '警告纸条' } },
+        { text: '扔进垃圾桶', next: 'trash_note' },
+      ],
+    },
+    keep_note: {
+      bg: 'linear-gradient(135deg, #0a0a1a, #1a1520, #0d0d1a)',
+      text: [
+        { type: 'narrator', content: '你把纸条折好放进口袋。纸的触感，莫名地沉重。' },
+        { type: 'narrator', content: '就在这时——' },
+        { type: 'narrator', content: '自动门打开了。', dim: true },
+      ],
+      choices: [{ text: '走向门口', next: 'customer_enters' }],
+    },
+    trash_note: {
+      bg: 'linear-gradient(135deg, #0a0a1a, #1a1520, #0d0d1a)',
+      text: [
+        { type: 'narrator', content: '你把纸条揉成一团扔进了垃圾桶。大概是恶作剧吧。' },
+        { type: 'narrator', content: '这样想着抬起头——' },
+        { type: 'narrator', content: '自动门打开了。', dim: true },
+      ],
+      choices: [{ text: '走向门口', next: 'customer_enters' }],
+    },
+
+    // ── LOOK WINDOW ──
+    look_window: {
+      bg: 'linear-gradient(135deg, #050515, #0d0d2a, #0a0a1a)',
+      text: [
+        { type: 'narrator', content: '窗外很暗。一盏路灯昏黄地照着道路。' },
+        { type: 'narrator', content: '——不。' },
+        { type: 'narrator', content: '路灯下，站着一个人。' },
+        { type: 'narrator', content: '穿红衣服的女人。' },
+        { type: 'narrator', content: '她正死死地盯着你。一动不动。', dim: true },
+        { type: 'narrator', content: '——————' },
+        { type: 'narrator', content: '你的后背涌上一股冷汗。' },
+      ],
+      choices: [
+        { text: '…别在意，回收银台', next: 'ignore_woman' },
+        { text: '走出店外看看', next: 'go_outside' },
+      ],
+    },
+    ignore_woman: {
+      bg: 'linear-gradient(135deg, #050515, #0d0d2a, #0a0a1a)',
+      text: [
+        { type: 'narrator', content: '当作什么都没看见吧。深夜路上站个人，也没什么稀奇。' },
+        { type: 'narrator', content: '就在你准备回到收银台时——' },
+        { type: 'narrator', content: '咔嚓一声，自动门开了。', dim: true },
+      ],
+      choices: [{ text: '回过头', next: 'customer_enters' }],
+    },
+    go_outside: {
+      bg: 'linear-gradient(135deg, #050510, #0a0a20, #0f0f1a)',
+      text: [
+        { type: 'narrator', content: '你鼓起勇气走出店外。' },
+        { type: 'narrator', content: '夜气刺骨。空无一人。' },
+        { type: 'narrator', content: '路灯下——什么也没有。' },
+        { type: 'small', content: '只是地面是湿的。之前明明没有下过雨。' },
+        { type: 'narrator', content: '身后自动门关上了。干燥的声音在停车场回响。' },
+        { type: 'narrator', content: '——— 店里传来动静。', dim: true },
+      ],
+      choices: [{ text: '赶紧回店里', next: 'customer_enters' }],
+    },
+
+    // ── BREAK ROOM ──
+    break_room: {
+      bg: 'linear-gradient(135deg, #0d0d1a, #1a1a2a, #0f0f1a)',
+      text: [
+        { type: 'narrator', content: '休息室很昏暗。你没开灯，熟练地操作咖啡机。' },
+        { type: 'narrator', content: '机器发出低鸣，咖啡的香气弥漫开来。' },
+        { type: 'narrator', content: '——————' },
+        { type: 'narrator', content: '你突然注意到角落里放着一台便携收音机。', dim: true },
+        { type: 'narrator', content: '开关是开着的。音量被调到了最小。' },
+        { type: 'narrator', content: '竖起耳朵，收音机里隐约传来声音。' },
+      ],
+      choices: [
+        { text: '把收音机音量调大', next: 'radio_on' },
+        { text: '端着咖啡回收银台', next: 'back_to_register' },
+      ],
+    },
+    radio_on: {
+      bg: 'linear-gradient(135deg, #0d0d1a, #1a1a2a, #0f0f1a)',
+      character: '收音机',
+      text: [
+        { type: 'dialogue', content: '「…今天，市内发生了一起失踪事件…」' },
+        { type: 'dialogue', content: '「…受害者都曾在深夜使用过便利店…」' },
+        { type: 'small', content: '——— 夹杂着杂音。' },
+        { type: 'dialogue', content: '「…最后被目击的地点是……深夜便利店……」' },
+        { type: 'narrator', content: '嗞的一声，收音机的声音断了。', dim: true },
+        { type: 'narrator', content: '——————' },
+        { type: 'narrator', content: '不是收音机的定时关了——是你意识的定时。' },
+        { type: 'narrator', content: '身后，有气息。', dim: true },
+      ],
+      choices: [{ text: '缓缓转过身', next: 'customer_enters' }],
+    },
+    back_to_register: {
+      text: [
+        { type: 'narrator', content: '端着咖啡回到收银台。' },
+        { type: 'narrator', content: '温热的杯子，却感觉异常冰冷。' },
+        { type: 'narrator', content: '店里仍然空无一人。' },
+        { type: 'narrator', content: '——— 本应是这样。', dim: true },
+        { type: 'narrator', content: '柜台前，站着一个穿红衣服的女人。', dim: true },
+      ],
+      choices: [{ text: '「…欢迎光临」', next: 'customer_enters' }],
+    },
+
+    // ── CUSTOMER ENTERS (convergence point) ──
+    customer_enters: {
+      bg: 'linear-gradient(135deg, #0a0a1a, #1a1020, #0d0d18)',
+      character: '神秘客',
+      text: [
+        { type: 'narrator', content: '柜台前，站着一个穿红衣服的女人。' },
+        { type: 'narrator', content: '不知道是什么时候进来的——自动门的声音没有响过。' },
+        { type: 'small', content: '女人面无表情地看着你。' },
+      ],
+      choices: [
+        { text: '「请问您找什么？」', next: 'ask_customer' },
+        { text: '也盯着她看', next: 'stare_customer' },
+      ],
+    },
+    ask_customer: {
+      character: null,
+      text: [
+        { type: 'narrator', content: '你尽量平静地开口问道。' },
+        { type: 'dialogue', content: '「——啊，果然。你是活着的人呢。」', character: '神秘客' },
+        { type: 'narrator', content: '女人仅在嘴角露出了一丝笑意。', dim: true },
+        { type: 'narrator', content: '你不明白这句话的意思，僵住了。' },
+        { type: 'dialogue', content: '「这家店，好几年前就关门了哦。你不知道吗？」', character: '神秘客' },
+        { type: 'narrator', content: '——————' },
+        { type: 'narrator', content: '你的记忆开始动摇。' },
+        { type: 'small', content: '这么说来——确实很奇怪。' },
+        { type: 'small', content: '这个时间一个小时都没有一个客人。' },
+        { type: 'small', content: '电话打不通。手机也没有信号。' },
+        { type: 'small', content: '窗外的景色，既陌生又始终不变————' },
+      ],
+      choices: [
+        { text: '「带我离开这里」', next: 'ending_escape' },
+        { text: '「…你到底是谁？」', next: 'who_are_you' },
+      ],
+    },
+    stare_customer: {
+      character: null,
+      text: [
+        { type: 'narrator', content: '你一言不发，继续盯着女人。' },
+        { type: 'dialogue', content: '「…………」', character: '神秘客' },
+        { type: 'dialogue', content: '「———你不怕呢。」', character: '神秘客' },
+        { type: 'dialogue', content: '「这家店早就关门了。你在这里——一直一个人上着夜班。」', character: '神秘客' },
+        { type: 'narrator', content: '——————' },
+        { type: 'dialogue', content: '「不记得了吗？最后一晚的事。」', character: '神秘客' },
+        { type: 'narrator', content: '记忆的碎片——像闪回一样——', dim: true },
+        { type: 'small', content: '深夜。抢劫。钝痛。' },
+        { type: 'small', content: '俯视着倒下的你的影子。' },
+        { type: 'small', content: '然后——', dim: true },
+      ],
+      choices: [
+        { text: '全部想起来', next: 'ending_truth' },
+        { text: '不想承认', next: 'ending_denial' },
+      ],
+    },
+
+    // ── WHO ARE YOU ──
+    who_are_you: {
+      bg: 'linear-gradient(135deg, #0a0a1a, #1a1020, #0d0d18)',
+      character: '神秘客',
+      text: [
+        { type: 'dialogue', content: '「———我只是个旅人。」' },
+        { type: 'dialogue', content: '「在彼岸与此岸之间，游荡着。」' },
+        { type: 'dialogue', content: '「这家店——是边界变得模糊的地方。」' },
+        { type: 'narrator', dim: true, content: '女人的声音，似乎带上了一丝温柔。' },
+        { type: 'dialogue', content: '「———差不多该走了。」' },
+        { type: 'dialogue', content: '「要一起来吗？」', character: '神秘客' },
+      ],
+      choices: [
+        { text: '跟她走', next: 'ending_follow' },
+        { text: '「我留在这里」', next: 'ending_stay' },
+      ],
+    },
+
+    // ── ENDINGS ──
+    ending_escape: {
+      isEnding: true,
+      bg: 'linear-gradient(135deg, #0a1020, #1a2a3a)',
+      text: [
+        { type: 'narrator', content: '你冲出了店外。' },
+        { type: 'narrator', content: '穿红衣服的女人没有追上来。' },
+        { type: 'narrator', content: '你拼命地跑。沿着夜路，借着路灯的光。' },
+        { type: 'narrator', content: '终于看到了亮光——另一家二十四小时营业的便利店。' },
+        { type: 'narrator', content: '店里有客人。有店员。理所当然的日常。' },
+        { type: 'small', content: '你，再也没有提起过那家店的事。' },
+      ],
+      ending: {
+        name: '逃脱',
+        description: '你从「深夜便利店」逃了出来。再也没有从那家店门前走过。只是——每当季节变换，某个不经意的瞬间，你总会想起那个穿红衣服的女人的脸。',
+      },
+    },
+    ending_truth: {
+      isEnding: true,
+      bg: 'linear-gradient(135deg, #1a0a0a, #2a1010, #0d0a0a)',
+      text: [
+        { type: 'narrator', content: '——想起来了。' },
+        { type: 'narrator', content: '那一夜。发生了抢劫。' },
+        { type: 'narrator', content: '钝器砸中了你的头。' },
+        { type: 'narrator', content: '——————' },
+        { type: 'narrator', content: '你已经死了。就在那一夜。' },
+        { type: 'narrator', content: '从那以后许多年——你一直在这家店里，重复着夜班。' },
+        { type: 'dialogue', content: '「终于，注意到了呢。」', character: '神秘客' },
+        { type: 'narrator', content: '女人的手，抚上你的脸颊。那只手是温暖的。' },
+        { type: 'dialogue', content: '「———可以休息了哦。」', character: '神秘客' },
+      ],
+      ending: {
+        name: '真相',
+        description: '你早已不是这个世界的人了。深夜便利店，是遗落在现世与彼岸夹缝中的地方。穿红衣服的女人——是来接你的「引路人」。',
+      },
+    },
+    ending_denial: {
+      isEnding: true,
+      bg: 'linear-gradient(135deg, #0a0a12, #15151a, #0a0a0f)',
+      text: [
+        { type: 'narrator', content: '「不对——不可能」' },
+        { type: 'narrator', content: '你摇了摇头。不愿意承认。' },
+        { type: 'dialogue', content: '「………是吗。」', character: '神秘客' },
+        { type: 'narrator', content: '女人没有再说什么。' },
+        { type: 'narrator', content: '再回过头时，她的身影已经消失了。' },
+        { type: 'narrator', content: '只是一场梦罢了——你很想这么想。' },
+        { type: 'narrator', content: '——————' },
+        { type: 'narrator', content: '时钟的指针，仍然停在午夜零点。', dim: true },
+      ],
+      ending: {
+        name: '永夜',
+        description: '你对真相视而不见。深夜便利店的夜晚，今天也不会结束。永远，定格在午夜零点——',
+      },
+    },
+    ending_follow: {
+      isEnding: true,
+      bg: 'linear-gradient(135deg, #1a1a2a, #2a2a4a, #1a1a2a)',
+      text: [
+        { type: 'narrator', content: '你跟在了女人的身后。' },
+        { type: 'narrator', content: '店外的景色——变了。' },
+        { type: 'narrator', content: '从未见过的、壮丽的星空在眼前展开。' },
+        { type: 'dialogue', content: '「———太好了。你果然是这边的人呢。」', character: '神秘客' },
+        { type: 'narrator', content: '女人——第一次，真正地笑了。' },
+        { type: 'narrator', content: '两人在星空下，并肩走去。' },
+        { type: 'narrator', content: '身后，深夜便利店的灯光——静静地熄灭了。' },
+      ],
+      ending: {
+        name: '旅途',
+        description: '你和穿红衣服的女人一起，离开了此岸。不知要往何处去——但她的侧脸，莫名地让人安心。深夜便利店的故事，到此结束。',
+      },
+    },
+    ending_stay: {
+      isEnding: true,
+      bg: 'linear-gradient(135deg, #05050f, #0a0a1e, #050510)',
+      text: [
+        { type: 'narrator', content: '「我留在这里」——你这样说道。' },
+        { type: 'dialogue', content: '「………明白了。」', character: '神秘客' },
+        { type: 'narrator', content: '女人什么也没再说，静静地离开了店铺。' },
+        { type: 'narrator', content: '——————' },
+        { type: 'narrator', content: '店里重新回归寂静。' },
+        { type: 'narrator', content: '冷冻机的低鸣。荧光灯的嗡嗡声。' },
+        { type: 'narrator', content: '你站在收银台前。' },
+        { type: 'small', content: '——自动门又开了。', dim: true },
+        { type: 'small', content: '这一次，又是谁来了呢。', dim: true },
+      ],
+      ending: {
+        name: '深夜便利店',
+        description: '你选择了留在深夜便利店。店里的灯光，今天也从午夜零点亮到清晨，不曾熄灭。总有一天——会有人来接你的吧。直到那一天到来。',
+      },
+    },
+  },
+};
+
+// ── Helper: get scene ──
+function getScene(id) {
+  const base = STORY.scenes[id];
+  if (!base) return null;
+  return base;
+}
+
+function hasItem(item) {
+  return state.inventory.includes(item);
+}
+
+function hasFlag(flag) {
+  return !!state.flags[flag];
+}
+
+// ── Core engine functions ──
+
+let typewriterTimer = null;
+let currentSceneId = null;
+let isTyping = false;
+let skipRequested = false;
+
+function setBg(gradient) {
+  const el = document.getElementById('bgGradient');
+  if (el) el.style.background = gradient || 'var(--bg-primary)';
+}
+
+function clearStory() {
+  document.getElementById('storyContent').innerHTML = '';
+  document.getElementById('choicesArea').innerHTML = '';
+  isTyping = false;
+  if (typewriterTimer) clearTimeout(typewriterTimer);
+}
+
+function typeText(container, text, speed, callback) {
+  if (speed <= 0 || skipRequested) {
+    container.innerHTML = text + '<span class="cursor-blink">▌</span>';
+    skipRequested = false;
+    if (callback) setTimeout(callback, 400);
+    return;
+  }
+  let idx = 0;
+  isTyping = true;
+  function tick() {
+    if (skipRequested) {
+      container.innerHTML = text + '<span class="cursor-blink">▌</span>';
+      skipRequested = false;
+      isTyping = false;
+      if (callback) setTimeout(callback, 400);
+      return;
+    }
+    idx++;
+    if (idx >= text.length) {
+      container.innerHTML = text + '<span class="cursor-blink">▌</span>';
+      isTyping = false;
+      if (callback) setTimeout(callback, 400);
+      return;
+    }
+    container.innerHTML = text.slice(0, idx) + '<span class="cursor-blink">▌</span>';
+    const variance = Math.random() * 20 - 10;
+    typewriterTimer = setTimeout(tick, Math.max(10, speed + variance));
+  }
+  tick();
+}
+
+function addHistory(charName, text) {
+  state.history.push({ character: charName, text, scene: currentSceneId });
+}
+
+function renderScene(sceneId) {
+  currentSceneId = sceneId;
+  const scene = getScene(sceneId);
+  if (!scene) return;
+
+  if (scene.bg) setBg(scene.bg);
+  document.getElementById('choicesArea').innerHTML = '';
+
+  const texts = scene.text || [];
+  currentSceneTexts = texts;
+
+  renderTexts(0, () => {
+    if (scene.isEnding) {
+      showEnding(scene);
+    } else {
+      showChoices(scene);
+    }
+  });
+}
+
+let currentSceneTexts = [];
+
+function renderTexts(idx, onComplete) {
+  const container = document.getElementById('storyContent');
+  const texts = currentSceneTexts;
+
+  if (idx >= texts.length) {
+    if (onComplete) onComplete();
+    return;
+  }
+
+  const t = texts[idx];
+  const block = document.createElement('div');
+  block.className = 'dialogue-block';
+
+  const charName = t.character || null;
+  const charData = charName ? CHARACTERS[charName] : null;
+
+  if (charData) {
+    const nameEl = document.createElement('div');
+    nameEl.className = 'char-name show';
+    nameEl.style.color = charData.color || 'var(--accent)';
+    nameEl.textContent = charData.name;
+    block.appendChild(nameEl);
+  } else if (t.type === 'dialogue' && t.character) {
+    const nameEl = document.createElement('div');
+    nameEl.className = 'char-name show';
+    nameEl.textContent = t.character;
+    block.appendChild(nameEl);
+  }
+
+  const textEl = document.createElement('div');
+  if (t.type === 'narrator' || !t.type) {
+    textEl.className = 'narrator-text';
+    if (t.dim) textEl.classList.add('dim');
+  } else if (t.type === 'dialogue') {
+    textEl.className = 'dialogue-text';
+  } else if (t.type === 'small') {
+    textEl.className = 'dialogue-text small';
+  }
+  container.appendChild(block);
+  block.appendChild(textEl);
+
+  requestAnimationFrame(() => {
+    const scrollEl = document.getElementById('storyScroll');
+    scrollEl.scrollTop = scrollEl.scrollHeight;
+  });
+
+  addHistory(t.character || (charData ? charData.name : null), t.content);
+
+  skipRequested = false;
+  typeText(textEl, t.content, state.textSpeed, () => {
+    const cursor = textEl.querySelector('.cursor-blink');
+    if (cursor) cursor.remove();
+    renderTexts(idx + 1, onComplete);
+  });
+}
+
+function skipText() {
+  skipRequested = true;
+}
+
+function showChoices(scene) {
+  const area = document.getElementById('choicesArea');
+  area.innerHTML = '';
+
+  const choices = scene.choices || [];
+
+  const available = choices.filter(ch => {
+    if (!ch.condition) return true;
+    const cond = ch.condition;
+    if (cond.flag !== undefined) {
+      return hasFlag(cond.flag) === (cond.value !== false);
+    }
+    if (cond.item !== undefined) {
+      return hasItem(cond.item) === (cond.value !== false);
+    }
+    if (cond.notFlag !== undefined) {
+      return !hasFlag(cond.notFlag);
+    }
+    return true;
+  });
+
+  if (available.length === 0) {
+    area.innerHTML = '<div style="color:var(--text-dim);text-align:center;padding:20px;font-size:13px">— 没有更多内容了 —</div>';
+    return;
+  }
+
+  available.forEach((ch, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = ch.text;
+    btn.addEventListener('click', () => {
+      if (ch.effects) {
+        applyEffects(ch.effects);
+      }
+      goToScene(ch.next);
+    });
+    btn.style.opacity = '0';
+    area.appendChild(btn);
+    requestAnimationFrame(() => { btn.style.opacity = '1'; btn.style.transition = 'opacity .3s ease'; });
+  });
+}
+
+function applyEffects(effects) {
+  if (effects.setFlag) {
+    state.flags[effects.setFlag] = effects.value !== false;
+  }
+  if (effects.inventory) {
+    const item = effects.inventory;
+    if (!state.inventory.includes(item)) state.inventory.push(item);
+  }
+  if (effects.addCounter) {
+    state.counters[effects.addCounter] = (state.counters[effects.addCounter] || 0) + (effects.value || 1);
+  }
+  if (effects.removeItem) {
+    state.inventory = state.inventory.filter(i => i !== effects.removeItem);
+  }
+}
+
+function goToScene(sceneId) {
+  if (!sceneId) return;
+  renderScene(sceneId);
+}
+
+function showEnding(scene) {
+  const area = document.getElementById('choicesArea');
+  if (!scene.ending) return;
+
+  area.innerHTML = `
+    <div class="ending-title">
+      <div class="end-label">— END —</div>
+      <div class="end-name">${scene.ending.name}</div>
+      <div class="end-desc">${scene.ending.description}</div>
+      <button class="restart-btn" onclick="restartGame()">再玩一次</button>
+    </div>
+  `;
+}
+
+// ── Game control ──
+
+function startGame() {
+  clearStory();
+  state.flags = {};
+  state.counters = {};
+  state.inventory = [];
+  state.history = [];
+  currentSceneId = null;
+  currentSceneTexts = [];
+  renderScene(STORY.startScene);
+}
+
+function restartGame() {
+  document.getElementById('storyContent').innerHTML = '';
+  startGame();
+}
+
+function showTitle() {
+  const overlay = document.getElementById('overlay');
+  const panel = document.getElementById('overlayPanel');
+  panel.innerHTML = `
+    <h2>🏠 回到标题</h2>
+    <p>当前进度将丢失。确定吗？</p>
+    <button class="overlay-close" onclick="overlayClose()">取消</button>
+    <button class="overlay-close" onclick="restartGame();overlayClose()" style="margin-top:8px;border-color:var(--accent);color:var(--accent)">回到标题</button>
+  `;
+  overlay.classList.add('show');
+}
+
+// ── Save / Load ──
+
+function saveGame(slot) {
+  const data = {
+    scene: currentSceneId,
+    flags: state.flags,
+    counters: state.counters,
+    inventory: state.inventory,
+    history: state.history.slice(-50),
+    timestamp: Date.now(),
+  };
+  try {
+    localStorage.setItem('novel_save_' + slot, JSON.stringify(data));
+    showToast('已保存');
+    buildSaveLoadUI('load');
+  } catch(e) {
+    showToast('保存失败');
+  }
+}
+
+function loadGame(slot) {
+  try {
+    const raw = localStorage.getItem('novel_save_' + slot);
+    if (!raw) { showToast('没有存档数据'); return; }
+    const data = JSON.parse(raw);
+    state.flags = data.flags || {};
+    state.counters = data.counters || {};
+    state.inventory = data.inventory || [];
+    state.history = data.history || [];
+    clearStory();
+    renderScene(data.scene);
+    overlayClose();
+    showToast('已读取');
+  } catch(e) {
+    showToast('读取失败');
+  }
+}
+
+function buildSaveLoadUI(mode) {
+  const panel = document.getElementById('overlayPanel');
+  let html = `<h2>${mode === 'save' ? '💾 保存' : '📂 读取'}</h2><div class="save-slots">`;
+  for (let i = 1; i <= 3; i++) {
+    let info = '<span class="slot-empty">空存档位</span>';
+    try {
+      const raw = localStorage.getItem('novel_save_' + i);
+      if (raw) {
+        const d = JSON.parse(raw);
+        const date = new Date(d.timestamp);
+        const dateStr = date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        info = `<span class="slot-info">${dateStr} — ${d.scene}</span>`;
+      }
+    } catch(e) {}
+    const action = mode === 'save'
+      ? `saveGame(${i})`
+      : `loadGame(${i})`;
+    html += `<button class="save-slot" onclick="${action}">存档位 ${i} ${info}</button>`;
+  }
+  html += `</div><button class="overlay-close" onclick="overlayClose()">关闭</button>`;
+  panel.innerHTML = html;
+}
+
+function showSave() {
+  buildSaveLoadUI('save');
+  document.getElementById('overlay').classList.add('show');
+}
+function showLoad() {
+  buildSaveLoadUI('load');
+  document.getElementById('overlay').classList.add('show');
+}
+
+// ── History ──
+
+function showHistory() {
+  const panel = document.getElementById('overlayPanel');
+  let html = '<h2>📖 历史记录</h2>';
+  if (state.history.length === 0) {
+    html += '<p style="color:var(--text-dim);text-align:center">暂无历史记录</p>';
+  } else {
+    state.history.forEach(entry => {
+      const charName = entry.character || '';
+      html += '<div class="history-entry">';
+      if (charName) html += `<div class="history-char" style="color:${CHARACTERS[charName]?.color || 'var(--accent)'}">${charName}</div>`;
+      html += `<div class="history-text">${escapeHtml(entry.text)}</div>`;
+      html += '</div>';
+    });
+  }
+  html += '<button class="overlay-close" onclick="overlayClose()">关闭</button>';
+  panel.innerHTML = html;
+  document.getElementById('overlay').classList.add('show');
+}
+
+// ── Settings ──
+
+function showSettings() {
+  const panel = document.getElementById('overlayPanel');
+  panel.innerHTML = `
+    <h2>⚙️ 设置</h2>
+    <div class="setting-row">
+      <label>文字速度</label>
+      <div style="display:flex;align-items:center;gap:8px">
+        <input type="range" min="5" max="80" value="${state.textSpeed}" id="speedSlider" oninput="updateSpeed(this.value)">
+        <span class="setting-value" id="speedDisplay">${state.textSpeed}</span>
+      </div>
+    </div>
+    <div class="setting-row">
+      <label>BGM</label>
+      <button id="musicToggleBtn" onclick="toggleMusic()" style="background:${state.bgmEnabled ? 'var(--accent)' : 'var(--bg-card)'};border:1px solid var(--border);color:${state.bgmEnabled ? 'var(--bg-primary)' : 'var(--text-secondary)'};padding:6px 16px;border-radius:6px;cursor:pointer;font-family:var(--font-ui);font-size:13px">
+        ${state.bgmEnabled ? 'ON' : 'OFF'}
+      </button>
+    </div>
+    <button class="overlay-close" onclick="overlayClose()">关闭</button>
+  `;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function updateSpeed(val) {
+  state.textSpeed = parseInt(val);
+  document.getElementById('speedDisplay').textContent = val;
+}
+
+// ── Music (Web Audio) ──
+
+function toggleMusic() {
+  state.bgmEnabled = !state.bgmEnabled;
+  const btn = document.getElementById('musicBtn');
+  const toggleBtn = document.getElementById('musicToggleBtn');
+  if (state.bgmEnabled) {
+    startBGM();
+    btn.textContent = '🔊 BGM';
+    if (toggleBtn) {
+      toggleBtn.style.background = 'var(--accent)';
+      toggleBtn.style.color = 'var(--bg-primary)';
+      toggleBtn.textContent = 'ON';
+    }
+  } else {
+    stopBGM();
+    btn.textContent = '🔇 BGM';
+    if (toggleBtn) {
+      toggleBtn.style.background = 'var(--bg-card)';
+      toggleBtn.style.color = 'var(--text-secondary)';
+      toggleBtn.textContent = 'OFF';
+    }
+  }
+}
+
+function startBGM() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (bgmOsc) bgmOsc.stop();
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(55, audioCtx.currentTime);
+    osc.frequency.linearRampToValueAtTime(58, audioCtx.currentTime + 4);
+    osc.frequency.linearRampToValueAtTime(55, audioCtx.currentTime + 8);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(200, audioCtx.currentTime);
+
+    gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+
+    function loopBGM() {
+      if (!state.bgmEnabled) return;
+      try {
+        osc.frequency.setValueAtTime(55, audioCtx.currentTime);
+        osc.frequency.linearRampToValueAtTime(58, audioCtx.currentTime + 4);
+        osc.frequency.linearRampToValueAtTime(55, audioCtx.currentTime + 8);
+      } catch(e) {}
+    }
+    setInterval(loopBGM, 8000);
+
+    bgmOsc = osc;
+    bgmGain = gain;
+  } catch(e) {
+    console.log('BGM not available');
+  }
+}
+
+function stopBGM() {
+  try {
+    if (bgmOsc) { bgmOsc.stop(); bgmOsc = null; }
+  } catch(e) {}
+}
+
+// ── Utilities ──
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function showToast(msg) {
+  let toast = document.getElementById('toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'toast';
+    toast.style.cssText = `
+      position:fixed;bottom:80px;left:50%;transform:translateX(-50%);
+      background:rgba(0,0,0,0.8);color:var(--text-primary);padding:10px 24px;
+      border-radius:8px;font-size:14px;z-index:200;
+      border:1px solid var(--border);backdrop-filter:blur(8px);
+      transition:opacity .3s ease;opacity:0;pointer-events:none;
+      font-family:var(--font-ui);
+    `;
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+  setTimeout(() => { toast.style.opacity = '0'; }, 2000);
+}
+
+function overlayClose() {
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// Click on story area to skip typewriter
+document.addEventListener('click', (e) => {
+  if (isTyping && !e.target.closest('.choice-btn') && !e.target.closest('.overlay') && !e.target.closest('.top-actions') && !e.target.closest('.bottom-bar')) {
+    skipRequested = true;
+  }
+});
+
+// Keyboard shortcut
+document.addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.key === 'Enter') {
+    if (isTyping) {
+      skipRequested = true;
+    }
+  }
+  if (e.key === 'Escape') {
+    overlayClose();
+  }
+});
+
+// ── Init ──
+startGame();
+</script>
+</body>
+</html>
